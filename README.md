@@ -49,6 +49,14 @@ A quick walkthrough of SafarNamma: finding places, joining a crew and hosting a 
 
 <br/>
 
+## CherryPick Winter Open Source Challenge 2026–27
+
+**1–10 January 2027** · Teams of **2–4 students**
+
+Browse the [16 GitHub issues](https://github.com/CherryPick-Student-Projects/SafarNamma/issues?q=is%3Aissue%20label%3Awinter-2026-27) across Feature Builder, Bug Hunter, Testing Engineer and Developer Experience. The [challenge guide](docs/cherrypick/README.md) explains how to check availability, claim an issue and submit evidence for review.
+
+See [Contributing](CONTRIBUTING.md) for setup and checks. The guide supersedes the older quick-start details below for challenge participants.
+
 ## ✨ What is SafarNamma?
 
 > A travel app for people who'd rather ask a local than read a listicle.
