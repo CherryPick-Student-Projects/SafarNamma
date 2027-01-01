@@ -221,6 +221,9 @@ const parseQuery = (query: string): Parsed => {
   return { tokens, required: meaningful, compact: meaningful.join(''), phrase };
 };
 
+/** Returns true when the query contains at least one non-filler search term. */
+export const hasSearchableTerms = (query: string) => parseQuery(query).tokens.length > 0;
+
 interface Scored {
   score: number;
   matched: number; // how many required words matched
