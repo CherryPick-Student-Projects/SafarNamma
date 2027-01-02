@@ -446,6 +446,25 @@
   .place-card-img { transition: transform 900ms var(--ease-out-expo), filter 400ms ease; }
   .place-card:hover .place-card-img { transform: scale(1.06); }
 
+  /* Diagonal light streak that sweeps across a card on hover */
+  .card-shine::before {
+    content: '';
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.38) 48%, rgba(255,255,255,0.12) 54%, transparent 62%);
+    transform: translateX(-120%);
+    transition: transform 0s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .card-shine:hover::before { transform: translateX(120%); transition: transform 1100ms var(--ease-out-expo); }
+  }
+
+  /* Slow drift on a featured photo */
+  .ken-burns { animation: ken-burns 22s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+  @keyframes ken-burns {
+    from { transform: scale(1.04) translate3d(0, 0, 0); }
+    to { transform: scale(1.16) translate3d(-2%, -1.5%, 0); }
+  }
+
   .group-card {
     transition: transform 500ms var(--ease-out-expo), box-shadow 500ms var(--ease-out-expo);
   }
@@ -793,6 +812,8 @@
   .sn-route-draw, .sn-pin { transition: none !important; }
   .sparkle-border, .sparkle-border::before, .diya-glow, .toran-sway, .diya::before, .diwali-night-stars, .festive-ribbon::after { animation: none; }
   [data-parallax] { transform: scale(1.12); }
+  .card-shine::before { display: none; }
+  .ken-burns { animation: none; }
 }
 
 /* ═══════════════════════════════════════════════════════

@@ -33,6 +33,10 @@ interface PlaceCardProps {
   priceLabel?: string;
   /** Upcoming trips heading here; shown on the photo when above zero. */
   groupCount?: number;
+  /** Shown before the category badge (e.g. a rank chip). */
+  rank?: React.ReactNode;
+  /** Extra classes on the card itself. */
+  className?: string;
 }
 
 /* Tilt the card a little towards the mouse and move the warm glow under it (mouse only; touch stays still) */
@@ -52,7 +56,7 @@ const untilt = (e: React.PointerEvent<HTMLElement>) => {
   e.currentTarget.style.setProperty('--tilt-y', '0deg');
 };
 
-export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible, to, priceLabel, groupCount = 0 }) => {
+export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible, to, priceLabel, groupCount = 0, rank, className: extraClass = '' }) => {
   const revealClass = visible === undefined ? '' : `reveal ${visible ? 'visible' : ''}`;
   const fallback = fallbackPhoto(place.id);
   const href = to === undefined ? `/places/${place.id || place.slug}` : to;
@@ -79,7 +83,10 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible,
         <div className="absolute inset-0 bg-gradient-to-t from-night/55 via-transparent to-night/10" />
 
         <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-          <span className="badge glass-dark">{place.category}</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            {rank}
+            <span className="badge glass-dark">{place.category}</span>
+          </span>
           {place.is_hidden_gem && (
             <span className="badge bg-accent text-white">
               <Sparkles className="w-3 h-3" /> Hidden gem
@@ -133,7 +140,7 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible,
     </>
   );
 
-  const className = `place-card group relative flex flex-col h-full rounded-[22px] overflow-hidden bg-paper card-shadow ${revealClass}`;
+  const className = `place-card group relative flex flex-col h-full rounded-[22px] overflow-hidden bg-paper card-shadow ${revealClass} ${extraClass}`;
   const style = { transitionDelay: visible === undefined ? undefined : `${index * 70}ms` };
 
   if (href === null) {
