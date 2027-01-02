@@ -43,6 +43,18 @@ const boxWithin = (el: HTMLElement, container: HTMLElement): Box => {
   return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 };
 
+const readGeometry = (box: HTMLElement, from: HTMLElement | null, to: HTMLElement | null, proof: HTMLElement | null): Geometry | null =>
+  from && to
+    ? {
+        width: box.offsetWidth,
+        height: box.offsetHeight,
+        from: boxWithin(from, box),
+        to: boxWithin(to, box),
+        proof: proof ? boxWithin(proof, box) : undefined,
+        phone: window.innerWidth < PHONE_MAX,
+      }
+    : null;
+
 /* Opening scene for the hero: a road draws itself from Bengaluru to the Host button, a car drives
    along it and parks, and a few travellers gather round the button before settling into the
    "already going" row. Purely decorative; clicks pass straight through. */
@@ -67,6 +79,9 @@ export const HeroIntro = ({
   ready: boolean;
 }) => {
   const [geo, setGeo] = useState<Geometry | null>(null);
+  // The crew's flight is planned from a measurement taken after the data has landed: content that
+  // arrives with it (the category chips) pushes the button and the avatars down
+  const [crewGeo, setCrewGeo] = useState<Geometry | null>(null);
   const drive = useMotionValue(play ? 0 : 100);
   const offsetDistance = useTransform(drive, (v) => `${v}%`);
 
@@ -76,21 +91,31 @@ export const HeroIntro = ({
     const box = container.current;
     if (!box) return;
     const measure = () => {
-      if (!from.current || !to.current) return;
-      setGeo({
-        width: box.offsetWidth,
-        height: box.offsetHeight,
-        from: boxWithin(from.current, box),
-        to: boxWithin(to.current, box),
-        proof: proof.current ? boxWithin(proof.current, box) : undefined,
-        phone: window.innerWidth < PHONE_MAX,
-      });
+      const g = readGeometry(box, from.current, to.current, proof.current);
+      if (g) setGeo(g);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(box);
     return () => ro.disconnect();
   }, [container, from, to, proof]);
+
+  // Two frames after the data arrives, so whatever it rendered has been laid out
+  useEffect(() => {
+    if (!play || !ready || crewGeo) return;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        const box = container.current;
+        const g = box && readGeometry(box, from.current, to.current, proof.current);
+        if (g) setCrewGeo(g);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [play, ready, crewGeo, container, from, to, proof]);
 
   useLayoutEffect(() => {
     if (!play) return;
@@ -172,9 +197,9 @@ export const HeroIntro = ({
       </motion.div>
 
       {/* The crew waits for trip data, so it knows whether there are real avatars to land on */}
-      {play && ready && (
+      {play && crewGeo && (
         <>
-          <Crew geo={geo} hasProof={hasProof} />
+          <Crew geo={crewGeo} hasProof={hasProof} />
           {/* One soft ring off the Host button as the crew arrives */}
           <motion.span
             className="absolute rounded-full border-2 border-accent"

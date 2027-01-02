@@ -365,7 +365,11 @@ export const PlaceDetailsPage = () => {
         }
         actions={
           <>
-            <button onClick={handleSaveToggle} className="btn-primary" aria-pressed={isSaved}>
+            {/* Groups are the headline feature: host=1 opens the start-a-trip sheet with this place picked */}
+            <button onClick={() => navigate(`/groups?destinationId=${place.id}&host=1`)} className="btn-accent">
+              <Users className="w-4 h-4" /> Start a group trip
+            </button>
+            <button onClick={handleSaveToggle} className="btn-ghost" aria-pressed={isSaved}>
               <Bookmark className="w-4 h-4" fill={isSaved ? 'currentColor' : 'none'} />
               {isSaved ? 'Saved' : 'Save place'}
             </button>
@@ -479,8 +483,8 @@ export const PlaceDetailsPage = () => {
                 <Users className="w-5 h-5" />
               </span>
               <span className="flex-1">
-                <span className="block text-sm font-semibold text-ink">Plan a trip here</span>
-                <span className="block text-xs text-muted">Start a group and split the ride</span>
+                <span className="block text-sm font-semibold text-ink">Groups going here</span>
+                <span className="block text-xs text-muted">Join a trip and split the ride</span>
               </span>
               <ArrowRight className="w-4 h-4 text-muted group-hover:translate-x-1 group-hover:text-ink transition-all" />
             </button>
