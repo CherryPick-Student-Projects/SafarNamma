@@ -77,7 +77,7 @@ const FeatureCard: React.FC<{ place: PlaceCardData; groupCount: number }> = ({ p
       to={`/places/${place.id || place.slug}`}
       onPointerMove={tilt}
       onPointerLeave={untilt}
-      className="place-card card-shine group relative flex flex-col justify-end h-full min-h-[420px] sm:min-h-[440px] lg:min-h-0 rounded-[22px] overflow-hidden bg-night card-shadow"
+      className="place-card card-shine group relative flex flex-col justify-end h-full min-h-[300px] sm:min-h-[440px] lg:min-h-0 rounded-[22px] overflow-hidden bg-night card-shadow"
     >
       <span aria-hidden className="place-card-glow" />
       {/* Photo: settles from a zoom on entry, then drifts slowly (Ken Burns) with a scroll parallax */}
@@ -112,17 +112,16 @@ const FeatureCard: React.FC<{ place: PlaceCardData; groupCount: number }> = ({ p
         )}
       </span>
 
-      <span className="relative z-[2] p-6 sm:p-8 text-sand">
+      <span className="relative z-[2] p-5 sm:p-8 text-sand">
         {location && (
           <span className="flex items-center gap-1.5 text-label text-sand/75 mb-3">
             <MapPin className="w-3 h-3" /> {location}
           </span>
         )}
-        <span className="block font-display text-[2rem] sm:text-[2.6rem] leading-[1.05] tracking-[-0.01em] font-semibold drop-shadow">
+        <span className="font-display text-[1.6rem] sm:text-[2.6rem] leading-[1.05] line-clamp-2 tracking-[-0.01em] font-semibold drop-shadow">
           {place.name}
         </span>
-        {place.description && <span className="block mt-3 max-w-md text-sm sm:text-base text-sand/80 leading-relaxed line-clamp-2">{place.description}</span>}
-        <span className="mt-5 flex items-center justify-between gap-4">
+        <span className="mt-4 sm:mt-5 flex items-center justify-between gap-4">
           <span className="min-w-0">
             <span className="block text-base font-bold text-on-night-accent">{formatBudget(place.budget_tier)}</span>
             <span className="block text-xs text-sand/70 truncate">
@@ -137,7 +136,7 @@ const FeatureCard: React.FC<{ place: PlaceCardData; groupCount: number }> = ({ p
           </span>
           <span
             aria-hidden
-            className="w-12 h-12 shrink-0 rounded-full bg-sand text-ink flex items-center justify-center transition-transform duration-500 group-hover:rotate-45 group-hover:scale-110"
+            className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-sand text-ink flex items-center justify-center transition-transform duration-500 group-hover:rotate-45 group-hover:scale-110"
           >
             <ArrowUpRight className="w-5 h-5" />
           </span>
@@ -183,17 +182,17 @@ export const TopPlaces: React.FC<{ places: PlaceCardData[]; trips: Group[] }> = 
       <motion.div
         // Restart the reveal if the seeds are swapped for real picks
         key={places.map((p) => p.id).join('|')}
-        className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6"
+        className="relative flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none -mx-[var(--page-gutter)] px-[var(--page-gutter)] scroll-px-[var(--page-gutter)] pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-5 lg:gap-6"
         initial={reduced ? 'show' : 'hidden'}
         whileInView="show"
         viewport={{ once: true, amount: 0.15 }}
         variants={{ hidden: {}, show: { transition: { staggerChildren: 0.12 } } }}
       >
-        <motion.div variants={reduced ? undefined : cardVariants} className="sm:col-span-2 lg:row-span-2">
+        <motion.div variants={reduced ? undefined : cardVariants} className="shrink-0 w-[76%] max-w-[300px] snap-start sm:w-auto sm:max-w-none sm:col-span-2 lg:row-span-2">
           <FeatureCard place={first} groupCount={count(first)} />
         </motion.div>
         {rest.map((place, i) => (
-          <motion.div key={place.id} variants={reduced ? undefined : cardVariants} className="h-full">
+          <motion.div key={place.id} variants={reduced ? undefined : cardVariants} className="shrink-0 w-[76%] max-w-[300px] snap-start sm:w-auto sm:max-w-none h-auto sm:h-full">
             <PlaceCard place={place} groupCount={count(place)} className="card-shine" rank={<RankChip i={i + 1} />} />
           </motion.div>
         ))}
