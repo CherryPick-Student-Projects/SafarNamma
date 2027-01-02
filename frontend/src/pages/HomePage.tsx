@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Search, ArrowRight, Users, Compass, Plus, Sparkles, ArrowUpRight } from 'lucide-react';
 import { placesApi, groupsApi } from '../api/client';
 import type { Place, Group } from '../types';
 import { type PlaceCardData } from '../components/places/PlaceCard';
-import { TopPlaces } from '../components/home/TopPlaces';
+import { CategoryTiles } from '../components/home/CategoryTiles';
 import { useLiveCount } from '../context/PresenceContext';
 import { Reveal } from '../components/motion/Reveal';
 import { SplitHeading } from '../components/motion/SplitHeading';
-import { optimizeImageUrl, photoProps, photoSrc, type PhotoKey } from '../utils/images';
-import { isPastTrip, travellerCount, withSamples } from '../utils/groups';
+import { fallbackPhoto, optimizeImageUrl, photoSrc } from '../utils/images';
+import { groupsForPlace, isPastTrip, travellerCount, withSamples } from '../utils/groups';
 import { DepartureBoard } from '../components/groups/DepartureBoard';
 import { TravellersProof } from '../components/home/TravellersProof';
 import { HeroIntro } from '../components/home/HeroIntro';
@@ -18,7 +18,6 @@ import { INTRO_POP, useIntroOnce } from '../hooks/useIntroOnce';
 import { TripActivityToast } from '../components/home/TripActivityToast';
 import { TripNudgeBar } from '../components/home/TripNudgeBar';
 import { demoTrips } from '../mock/demoTrips';
-import { categoryIcon } from '../utils/categories';
 import { LiquidMetalButton } from '../components/ui/liquid-metal-button';
 import { Toran } from '../components/festive/Toran';
 import { Embers } from '../components/festive/Embers';
@@ -85,150 +84,50 @@ const SEED_PLACES: PlaceCardData[] = [
   },
 ];
 
-/* Each tile slowly cycles through its photos. A slide with `placeId` opens that place; otherwise an
-   empty `q` links the tile to trips instead of a search. */
-type TileSlide = { key: PhotoKey | `place-${number}`; label: string; q: string; src?: string; placeId?: number };
-const GROUP_SLIDE: TileSlide = { key: 'friends', label: 'Go as a group', q: '' };
+/* ════════════════════════════════════════
+   TOP PLACES TILE — one of this week's five, ranked, in the hero's photo grid
+   ════════════════════════════════════════ */
+const RankChip: React.FC<{ i: number }> = ({ i }) => (
+  <span className="inline-flex items-center justify-center shrink-0 h-[26px] px-2.5 rounded-full bg-accent text-white text-[11px] font-bold tabular-nums shadow-[0_6px_16px_-6px_rgba(224,86,31,0.8)]">
+    {String(i + 1).padStart(2, '0')}
+  </span>
+);
 
-// Real places from the catalogue, using the photos stored on each destination
-const placeSlide = (placeId: number, label: string, src: string): TileSlide => ({ key: `place-${placeId}`, label, q: '', src, placeId });
-const CLOUD = 'https://res.cloudinary.com/my3tjiae/image/upload';
-
-const HERO_TILES: { slides: TileSlide[]; className: string }[] = [
-  {
-    className: 'row-span-4',
-    slides: [
-      placeSlide(30, 'UB City', `${CLOUD}/v1790172494/2C1F43C3-8285-4964-94A3-18354626894F.png`),
-      placeSlide(7, 'Lalbagh', `${CLOUD}/v1790101571/IMG_7965.jpg`),
-      placeSlide(6, 'Church Street', `${CLOUD}/v1790059988/IMG_7947.jpg`),
-    ],
-  },
-  {
-    className: 'row-span-2',
-    slides: [
-      placeSlide(53, 'MG Road', `${CLOUD}/v1790280655/images-1--mufyvm3zn9bgs.jpg`),
-      placeSlide(15, 'Bangalore Palace', `${CLOUD}/v1790160469/hdgu.jpg`),
-    ],
-  },
-  {
-    className: 'row-span-3',
-    slides: [
-      placeSlide(35, 'HAL Aerospace Museum', `${CLOUD}/v1790247523/hal.webp`),
-      placeSlide(56, 'Ulsoor Lake', `${CLOUD}/v1790281419/unnamed-mufzbyo1gf19i.webp`),
-      placeSlide(60, 'Visvesvaraya Museum', `${CLOUD}/v1790282490/images-mufzyx4dff6kg.jpg`),
-    ],
-  },
-  { className: 'row-span-3', slides: [GROUP_SLIDE] },
-];
-
-const SLIDES_PER_TILE = 10;
-
-const shuffled = <T,>(items: T[]) => {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-};
-
-/** Real places that have a photo, shuffled and dealt across the photo tiles, up to ten each, so every
-    visit opens on a different mix and newly added places join on their own. Until places load (or if the
-    API is down) the curated slides stand in. */
-const buildHeroTiles = (places: Place[]) => {
-  const pool = shuffled(places.filter((p) => p.image_url));
-  const photoTiles = HERO_TILES.filter((t) => t.slides[0].placeId);
-  if (pool.length < photoTiles.length) return HERO_TILES;
-  const dealt: TileSlide[][] = photoTiles.map(() => []);
-  pool.forEach((p, i) => dealt[i % dealt.length].push(placeSlide(p.id, p.name, p.image_url!)));
-  let n = 0;
-  return HERO_TILES.map((t) => (t.slides[0].placeId ? { ...t, slides: dealt[n++].slice(0, SLIDES_PER_TILE) } : t));
-};
-
-const CYCLE_SECONDS = 6;
-const FADE_SECONDS = 1.2;
-
-const HeroTile: React.FC<{ slides: TileSlide[]; index: number }> = ({ slides, index }) => {
-  const reduced = useReducedMotion();
-  const [active, setActive] = useState(0);
-  // Only the photo painted on first load starts visible; anything swapped in later (the shuffled
-  // real places) fades in over it instead of cutting
-  const [firstKey] = useState(slides[0].key);
-
-  useEffect(() => {
-    if (reduced || slides.length < 2) return;
-    let timer: number | undefined;
-    const next = () => setActive((a) => (a + 1) % slides.length);
-    // Tiles change at staggered moments so the grid never flips all at once
-    const start = window.setTimeout(() => {
-      next();
-      timer = window.setInterval(next, CYCLE_SECONDS * 1000);
-    }, (CYCLE_SECONDS + index * 1.7) * 1000);
-    return () => {
-      window.clearTimeout(start);
-      window.clearInterval(timer);
-    };
-  }, [reduced, slides.length, index]);
-
-  // Slides can grow once real places load, so wrap rather than trust the old index
-  const current = active % slides.length;
-  const slide = slides[current];
-  // Only the photo on show, the one fading out and the next one are mounted, so a tile with
-  // ten places doesn't download all ten up front
-  const mounted = (i: number) => i === current || i === (current + 1) % slides.length || i === (current - 1 + slides.length) % slides.length;
-
+const HeroPlaceTile: React.FC<{ place: PlaceCardData; rank: number; tripCount: number; big?: boolean }> = ({ place, rank, tripCount, big }) => {
+  const fallback = fallbackPhoto(place.id);
+  const src = optimizeImageUrl(place.image_url, big ? 1000 : 700) || fallback;
   return (
     <Link
-      to={slide.placeId ? `/places/${slide.placeId}` : slide.q ? `/explore?q=${encodeURIComponent(slide.q)}` : '/groups'}
+      to={`/places/${place.id || place.slug}`}
       className="group relative block w-full h-full rounded-[28px] overflow-hidden bg-stone card-shadow-hover"
     >
-      <span className="absolute inset-0 transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.07]">
-        <AnimatePresence initial={false}>
-        {slides.map((s, i) => {
-          if (!mounted(i)) return null;
-          const on = i === current;
-          const sizes = '(min-width: 1024px) 22vw, 45vw';
-          const imgProps = s.src
-            ? {
-                src: optimizeImageUrl(s.src, 900),
-                srcSet: `${optimizeImageUrl(s.src, 600)} 600w, ${optimizeImageUrl(s.src, 1400)} 1400w`,
-                sizes,
-                alt: s.label,
-              }
-            : photoProps(s.key as PhotoKey, sizes);
-          return (
-            <motion.img
-              key={s.key}
-              {...imgProps}
-              aria-hidden={!on}
-              loading={i === 0 ? 'eager' : 'lazy'}
-              fetchPriority={index === 0 && i === 0 ? 'high' : undefined}
-              className="absolute inset-0 w-full h-full object-cover"
-              initial={{ opacity: s.key === firstKey ? 1 : 0, transform: 'scale(1)' }}
-              exit={{ opacity: 0, transition: { duration: FADE_SECONDS, ease: 'easeInOut' } }}
-              // Slow zoom while shown; snap back only after it has faded out. A whole `transform` string
-              // runs on the GPU; a bare `scale` is stepped in JS every frame and made the page stutter
-              animate={{ opacity: on ? 1 : 0, transform: on && !reduced ? 'scale(1.08)' : 'scale(1)' }}
-              transition={{
-                opacity: { duration: FADE_SECONDS, ease: 'easeInOut' },
-                transform: on ? { duration: CYCLE_SECONDS + FADE_SECONDS, ease: 'linear' } : { duration: 0, delay: FADE_SECONDS },
-              }}
-            />
-          );
-        })}
-        </AnimatePresence>
+      <img
+        src={src}
+        srcSet={place.image_url ? `${optimizeImageUrl(place.image_url, 600)} 600w, ${optimizeImageUrl(place.image_url, 1200)} 1200w` : undefined}
+        sizes={big ? '(min-width: 1024px) 24vw, 48vw' : '(min-width: 1024px) 22vw, 45vw'}
+        alt={place.name}
+        referrerPolicy="no-referrer"
+        loading={rank === 0 ? 'eager' : 'lazy'}
+        fetchPriority={rank === 0 ? 'high' : undefined}
+        decoding="async"
+        onError={(e) => {
+          const img = e.currentTarget;
+          img.removeAttribute('srcset');
+          if (!img.src.endsWith(fallback)) img.src = fallback;
+        }}
+        className="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.07]"
+      />
+      <span className="absolute inset-0 bg-gradient-to-t from-night/75 via-night/0 to-night/15" />
+      <span className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
+        <RankChip i={rank} />
+        {tripCount > 0 && (
+          <span className="badge glass-dark !text-[11px] shrink-0">
+            <Users className="w-3 h-3" /> {tripCount} {tripCount === 1 ? 'trip' : 'trips'}
+          </span>
+        )}
       </span>
-      <span className="absolute inset-0 bg-gradient-to-t from-night/70 via-night/0 to-night/0" />
-      <span className="absolute left-4 right-4 bottom-4 flex items-center justify-between gap-2 text-sand">
-        <motion.span
-          key={slide.label}
-          className="font-display text-lg sm:text-xl leading-tight drop-shadow"
-          initial={reduced ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}
-        >
-          {slide.label}
-        </motion.span>
+      <span className="absolute left-4 right-4 bottom-4 flex items-end justify-between gap-2 text-sand">
+        <span className={`font-display leading-tight drop-shadow line-clamp-2 ${big ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'}`}>{place.name}</span>
         <span className="w-9 h-9 shrink-0 rounded-full glass-dark flex items-center justify-center lg:opacity-0 lg:translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
           <ArrowUpRight className="w-4 h-4" />
         </span>
@@ -237,9 +136,23 @@ const HeroTile: React.FC<{ slides: TileSlide[]; index: number }> = ({ slides, in
   );
 };
 
+/* Grid spots for the picks: #1 tall on the left with #4 under it, #2, #3 and #5 down the right.
+   With fewer picks the tiles stretch, so the grid never has a hole. Written out in full for Tailwind. */
+const TOP_PLACE_SPOTS: Record<number, string[]> = {
+  1: ['col-span-2 row-span-6'],
+  2: ['col-start-1 row-start-1 row-span-6', 'col-start-2 row-start-1 row-span-6'],
+  3: ['col-start-1 row-start-1 row-span-6', 'col-start-2 row-start-1 row-span-3', 'col-start-2 row-start-4 row-span-3'],
+  4: ['col-start-1 row-start-1 row-span-4', 'col-start-2 row-start-1 row-span-3', 'col-start-2 row-start-4 row-span-3', 'col-start-1 row-start-5 row-span-2'],
+  5: [
+    'col-start-1 row-start-1 row-span-4',
+    'col-start-2 row-start-1 row-span-2',
+    'col-start-2 row-start-3 row-span-2',
+    'col-start-1 row-start-5 row-span-2',
+    'col-start-2 row-start-5 row-span-2',
+  ],
+};
+
 const TOP_CATEGORIES = 6;
-// Rough widths of the six category chips, for the loading placeholders
-const CHIP_PLACEHOLDERS = [190, 170, 120, 96, 180, 150];
 
 /* ════════════════════════════════════════
    HERO — one question and one search, like a ride app's "Where to?".
@@ -254,7 +167,11 @@ const Hero: React.FC<{
   placeCount: number;
   tripCount: number;
   festive: boolean;
-}> = ({ upcoming, places, groupsLoaded, tripsReady, placeCount, tripCount, festive }) => {
+  /** This week's five picks (seeds until the real ones load) */
+  topPlaces: PlaceCardData[];
+  /** Real upcoming trips, for the "N trips" badge on each pick */
+  trips: Group[];
+}> = ({ upcoming, places, groupsLoaded, tripsReady, placeCount, tripCount, festive, topPlaces, trips }) => {
   const liveCount = useLiveCount();
   const reduced = useReducedMotion();
   const navigate = useNavigate();
@@ -277,7 +194,7 @@ const Hero: React.FC<{
     return [...counts]
       .sort((a, b) => b[1] - a[1])
       .slice(0, TOP_CATEGORIES)
-      .map(([name, count]) => ({ name, count, Icon: categoryIcon(name) }));
+      .map(([name]) => ({ name }));
   }, [places]);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -316,8 +233,8 @@ const Hero: React.FC<{
       mq.removeEventListener('change', measure);
     };
   }, []);
-  // Shuffled once when the places arrive, so each visit gets a different mix
-  const heroTiles = useMemo(() => buildHeroTiles(places), [places]);
+  const picks = topPlaces.slice(0, 5);
+  const spots = TOP_PLACE_SPOTS[picks.length] ?? [];
 
   return (
     <section className={`relative overflow-hidden bg-sand pb-16 lg:pb-20 ${festive ? 'pt-36 lg:pt-40' : 'pt-28 lg:pt-32'}`}>
@@ -360,10 +277,6 @@ const Hero: React.FC<{
             parts={[{ text: 'Where to this' }, { text: 'weekend?', accent: true }]}
           />
 
-          <p className="text-body text-lg leading-relaxed mt-4 max-w-md animate-fade-up delay-500">
-            Treks, cafés and road trips near Bengaluru, with a group.
-          </p>
-
           {/* The one primary action: search */}
           <form
             onSubmit={handleSearch}
@@ -386,33 +299,8 @@ const Hero: React.FC<{
             </button>
           </form>
 
-          {/* Until places arrive, grey chips hold the space so the buttons below don't jump */}
-          {topCategories.length === 0 && !tripsReady && (
-            <div className="flex flex-wrap gap-2 mt-4 max-w-xl" aria-hidden>
-              {CHIP_PLACEHOLDERS.map((w, i) => (
-                <span key={i} className="h-[34px] sm:h-[38px] rounded-full bg-line/60 animate-pulse" style={{ width: w }} />
-              ))}
-            </div>
-          )}
-
-          {/* Categories as one-tap filters, right under the search */}
-          {topCategories.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-4 max-w-xl animate-fade-up delay-600">
-              {topCategories.map(({ name, count, Icon }) => (
-                <Link
-                  key={name}
-                  to={`/explore?category=${encodeURIComponent(name)}`}
-                  className="group inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-paper border border-line text-xs sm:text-sm font-semibold text-ink hover:border-ink hover:-translate-y-0.5 transition-all"
-                >
-                  <Icon className="w-3.5 h-3.5 text-accent-text" />
-                  {name}
-                  <span className="min-w-5 h-5 px-1.5 rounded-full bg-stone text-[11px] font-bold text-muted flex items-center justify-center tabular-nums transition-colors group-hover:bg-ink group-hover:text-sand">
-                    {count}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+          {/* Categories as picture tiles, right under the search */}
+          <CategoryTiles categories={topCategories} loading={!tripsReady} />
 
           {/* Trips: the second path. Phones: two equal halves on one row */}
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3 mt-9 animate-fade-up delay-600">
@@ -458,16 +346,31 @@ const Hero: React.FC<{
           </div>
         </div>
 
-        {/* Destination grid */}
-        <div className="lg:col-span-6 relative">
-          <div className="grid grid-cols-2 grid-rows-6 grid-flow-col gap-3 sm:gap-4 h-[400px] sm:h-[500px] lg:h-[560px]">
-            {heroTiles.map((t, i) => (
-              <motion.div key={i} {...rise(i)} className={t.className}>
-                <HeroTile slides={t.slides} index={i} />
-              </motion.div>
-            ))}
+        {/* This week's top five, where they're seen without scrolling */}
+        {picks.length > 0 && (
+          <div className="lg:col-span-6 relative">
+            {/* A real heading, so the picks read as their own section rather than a caption */}
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <h2 className="flex items-center gap-3 font-display text-ink leading-none" style={{ fontSize: 'clamp(1.6rem, 2.6vw, 2.25rem)' }}>
+                <span className="live-dot shrink-0" aria-hidden />
+                <span>
+                  Top places <span className="accent-word">this week</span>
+                </span>
+              </h2>
+              <Link to="/explore" className="btn-ghost group shrink-0 !py-2 !px-4 !text-sm">
+                See all <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+            {/* Restart the rise-in if the seeds are swapped for the real picks */}
+            <div key={picks.map((p) => p.id).join('|')} className="grid grid-cols-2 grid-rows-6 gap-3 sm:gap-4 h-[420px] sm:h-[500px] lg:h-[540px]">
+              {picks.map((place, i) => (
+                <motion.div key={place.id} {...rise(i)} className={spots[i]}>
+                  <HeroPlaceTile place={place} rank={i} big={i === 0} tripCount={groupsForPlace(trips, place.id).length} />
+                </motion.div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
@@ -609,11 +512,11 @@ export const HomePage: React.FC = () => {
         placeCount={allPlaces.length || cachedCount}
         tripCount={upcomingCount}
         festive={festive}
+        topPlaces={topPlaces}
+        trips={upcoming}
       />
       {/* Trips are the USP: the live board, then how a trip works */}
       <ActiveGroups groups={activeGroups} boardGroups={boardGroups} places={allPlaces} loaded={groupsLoaded} festive={festive} />
-      {/* This week's picks */}
-      <TopPlaces places={topPlaces} trips={upcoming} />
       <NameMarquee names={marqueeNames} />
       {/* Nudges that keep a trip one tap away */}
       <TripActivityToast trips={boardUpcoming} places={allPlaces} />
