@@ -37,6 +37,8 @@ interface PlaceCardProps {
   rank?: React.ReactNode;
   /** Extra classes on the card itself. */
   className?: string;
+  /** Leave out the description and tighten spacing, for dense rows. */
+  compact?: boolean;
 }
 
 /* Tilt the card a little towards the mouse and move the warm glow under it (mouse only; touch stays still) */
@@ -56,7 +58,7 @@ const untilt = (e: React.PointerEvent<HTMLElement>) => {
   e.currentTarget.style.setProperty('--tilt-y', '0deg');
 };
 
-export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible, to, priceLabel, groupCount = 0, rank, className: extraClass = '' }) => {
+export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible, to, priceLabel, groupCount = 0, rank, className: extraClass = '', compact = false }) => {
   const revealClass = visible === undefined ? '' : `reveal ${visible ? 'visible' : ''}`;
   const fallback = fallbackPhoto(place.id);
   const href = to === undefined ? `/places/${place.id || place.slug}` : to;
@@ -88,9 +90,15 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible,
             <span className="badge glass-dark">{place.category}</span>
           </span>
           {place.is_hidden_gem && (
-            <span className="badge bg-accent text-white">
-              <Sparkles className="w-3 h-3" /> Hidden gem
-            </span>
+            compact ? (
+              <span className="badge bg-accent text-white !px-2 shrink-0" title="Hidden gem" aria-label="Hidden gem">
+                <Sparkles className="w-3 h-3" />
+              </span>
+            ) : (
+              <span className="badge bg-accent text-white">
+                <Sparkles className="w-3 h-3" /> Hidden gem
+              </span>
+            )
           )}
         </div>
 
@@ -108,7 +116,7 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible,
       </div>
 
       {/* Story */}
-      <div className="flex flex-col flex-1 p-5 pt-4">
+      <div className={`flex flex-col flex-1 ${compact ? 'p-4 pt-3.5' : 'p-5 pt-4'}`}>
         {(location || place.distance_km != null) && (
           <p className="flex items-center gap-1.5 text-label text-muted mb-2 truncate">
             <MapPin className="w-3 h-3 shrink-0" />
@@ -120,11 +128,11 @@ export const PlaceCard: React.FC<PlaceCardProps> = ({ place, index = 0, visible,
           </p>
         )}
 
-        <h3 className="font-display text-[1.4rem] leading-snug tracking-[-0.005em] text-ink font-semibold line-clamp-1 mb-1.5">{place.name}</h3>
+        <h3 className={`font-display ${compact ? 'text-[1.2rem]' : 'text-[1.4rem]'} leading-snug tracking-[-0.005em] text-ink font-semibold ${compact ? 'line-clamp-2' : 'line-clamp-1'} mb-1.5`}>{place.name}</h3>
 
-        {place.description && <p className="text-sm text-muted line-clamp-2 leading-relaxed">{place.description}</p>}
+        {!compact && place.description && <p className="text-sm text-muted line-clamp-2 leading-relaxed">{place.description}</p>}
 
-        <div className="mt-auto pt-4 flex items-center justify-between gap-3">
+        <div className={`mt-auto ${compact ? 'pt-2' : 'pt-4'} flex items-center justify-between gap-3`}>
           <div className="min-w-0">
             <p className="text-sm font-bold text-accent-text">{priceLabel ?? formatBudget(place.budget_tier)}</p>
             <p className="text-xs text-muted truncate">{place.best_season ? `Best in ${place.best_season}` : 'Good all year'}</p>
