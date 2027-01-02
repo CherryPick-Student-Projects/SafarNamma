@@ -238,6 +238,8 @@ const HeroTile: React.FC<{ slides: TileSlide[]; index: number }> = ({ slides, in
 };
 
 const TOP_CATEGORIES = 6;
+// Rough widths of the six category chips, for the loading placeholders
+const CHIP_PLACEHOLDERS = [190, 170, 120, 96, 180, 150];
 
 /* ════════════════════════════════════════
    HERO — one question and one search, like a ride app's "Where to?".
@@ -282,6 +284,13 @@ const Hero: React.FC<{
     e.preventDefault();
     navigate(query.trim() ? `/explore?q=${encodeURIComponent(query.trim())}` : '/explore');
   };
+
+  // Quiet live numbers under the avatars; a zero reads as "nobody uses this", so those are left out
+  const stats = [
+    placeCount > 0 ? { label: `${placeCount} places` } : null,
+    groupsLoaded && tripCount > 0 ? { label: `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'} leaving soon` } : null,
+    liveCount !== null ? { label: `${liveCount} online now`, live: true } : null,
+  ].filter(Boolean) as { label: string; live?: boolean }[];
 
   // Opening scene (road, car, gathering crew) plays on the first visit of the session
   const intro = useIntroOnce('home:heroIntro');
@@ -377,6 +386,15 @@ const Hero: React.FC<{
             </button>
           </form>
 
+          {/* Until places arrive, grey chips hold the space so the buttons below don't jump */}
+          {topCategories.length === 0 && !tripsReady && (
+            <div className="flex flex-wrap gap-2 mt-4 max-w-xl" aria-hidden>
+              {CHIP_PLACEHOLDERS.map((w, i) => (
+                <span key={i} className="h-[34px] sm:h-[38px] rounded-full bg-line/60 animate-pulse" style={{ width: w }} />
+              ))}
+            </div>
+          )}
+
           {/* Categories as one-tap filters, right under the search */}
           {topCategories.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4 max-w-xl animate-fade-up delay-600">
@@ -424,15 +442,19 @@ const Hero: React.FC<{
           {/* Who's going, and the live numbers, as one quiet line */}
           <div ref={proofRef} className="flex flex-wrap items-center gap-x-5 gap-y-3 mt-5 animate-fade-up delay-600">
             <TravellersProof trips={upcoming} delay={intro ? INTRO_POP - 0.3 : undefined} />
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted tabular-nums">
-              {placeCount > 0 && <span>{placeCount} places</span>}
-              {groupsLoaded && tripCount > 0 && <span>· {tripCount} {tripCount === 1 ? 'trip' : 'trips'} leaving soon</span>}
-              {liveCount !== null && (
-                <span className="inline-flex items-center gap-1.5">
-                  · <span className="live-dot" /> {liveCount} online now
-                </span>
-              )}
-            </p>
+            {stats.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted tabular-nums">
+                {stats.map((st, i) => (
+                  <React.Fragment key={st.label}>
+                    {i > 0 && <span aria-hidden>·</span>}
+                    <span className="inline-flex items-center gap-1.5">
+                      {st.live && <span className="live-dot" />}
+                      {st.label}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </p>
+            )}
           </div>
         </div>
 
