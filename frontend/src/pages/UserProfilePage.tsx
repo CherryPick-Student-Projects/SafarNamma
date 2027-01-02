@@ -24,7 +24,6 @@ import {
   Trash2,
   Check,
   ImagePlus,
-  Search,
 } from 'lucide-react';
 import { uploadImageToCloudinary } from '../utils/cloudinary';
 import { useAuth } from '../context/AuthContext';
@@ -41,7 +40,6 @@ import { fallbackPhoto, optimizeImageUrl, photoProps } from '../utils/images';
 import { shortLocation } from '../utils/format';
 import { setScrollLocked } from '../hooks/useLenis';
 import { cn } from '../utils/cn';
-import { fuzzySearch, hasSearchableTerms, normalize } from '../utils/fuzzySearch';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -173,33 +171,6 @@ export const UserProfilePage = () => {
   // Direct hero photo upload (can change multiple times right from profile)
   const [isUploadingHeroAvatar, setIsUploadingHeroAvatar] = useState(false);
   const heroAvatarInputRef = useRef<HTMLInputElement>(null);
-
-  // Saved places search
-  const [savedQuery, setSavedQuery] = useState('');
-  const savedSearchInputRef = useRef<HTMLInputElement>(null);
-  const trimmedSavedQuery = savedQuery.trim();
-  const filteredFavorites = useMemo(() => {
-    if (!trimmedSavedQuery) return favorites;
-    if (!hasSearchableTerms(trimmedSavedQuery)) {
-      const normalizedQuery = normalize(trimmedSavedQuery);
-      if (!normalizedQuery) return favorites;
-      return favorites.filter((place) => {
-        const haystack = `${normalize(place.name)} ${normalize(place.category || '')}`;
-        return haystack.includes(normalizedQuery);
-      });
-    }
-    const searchable = favorites.map((place) => ({
-      name: place.name,
-      category: place.category,
-      place,
-    }));
-    return fuzzySearch(searchable, trimmedSavedQuery).items.map((item) => item.place);
-  }, [favorites, trimmedSavedQuery]);
-
-  const handleClearSavedSearch = () => {
-    setSavedQuery('');
-    savedSearchInputRef.current?.focus();
-  };
 
   // Fetch places submitted by this user
   useEffect(() => {
@@ -506,84 +477,24 @@ export const UserProfilePage = () => {
               (favorites.length === 0 ? (
                 <EmptyState title="Nothing saved yet" body="Tap Save on any place to build your weekend list. It lives here." cta="Browse places" to="/explore" />
               ) : (
-                <div className="space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                    <div className="w-full sm:max-w-md">
-                      <label htmlFor="saved-places-search" className="field-label !mb-1.5">
-                        Search saved places
-                      </label>
-                      <div className="relative flex items-center">
-                        <Search className="w-4 h-4 text-muted absolute left-4 pointer-events-none" aria-hidden="true" />
-                        <input
-                          ref={savedSearchInputRef}
-                          id="saved-places-search"
-                          type="search"
-                          value={savedQuery}
-                          onChange={(e) => setSavedQuery(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Escape' && savedQuery) {
-                              e.preventDefault();
-                              handleClearSavedSearch();
-                            }
-                          }}
-                          placeholder="Search by name or category"
-                          className={cn(
-                            'field !pl-11 [&::-webkit-search-cancel-button]:hidden',
-                            savedQuery && '!pr-20'
-                          )}
-                        />
-                        {savedQuery && (
-                          <button
-                            type="button"
-                            onClick={handleClearSavedSearch}
-                            className="absolute right-2 px-3 py-1.5 rounded-full text-xs font-semibold text-muted hover:text-ink hover:bg-stone transition-colors"
-                            aria-label="Clear search"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {trimmedSavedQuery && (
-                      <p className="text-sm text-muted sm:pb-3" role="status" aria-live="polite">
-                        Showing {filteredFavorites.length} of {favorites.length}
-                      </p>
-                    )}
-                  </div>
-
-                  {filteredFavorites.length === 0 ? (
-                    <div className="card p-10 sm:p-14 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                      <div className="min-w-0">
-                        <h3 className="font-display text-2xl text-ink mb-2">No matching places</h3>
-                        <p className="text-muted max-w-md [overflow-wrap:anywhere]">
-                          No saved places match &ldquo;{trimmedSavedQuery}&rdquo;. Try another name or category, or clear your search.
-                        </p>
-                      </div>
-                      <button type="button" onClick={handleClearSavedSearch} className="btn-ghost shrink-0">
-                        <X className="w-4 h-4" /> Clear search
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {filteredFavorites.map((place) => (
-                        <PlaceRow
-                          key={place.id}
-                          place={place}
-                          href={`/places/${place.id}`}
-                          action={
-                            <button
-                              onClick={() => removeFavorite(place.id)}
-                              className="w-10 h-10 rounded-full flex items-center justify-center text-accent hover:bg-accent-soft transition-colors"
-                              title="Remove from saved"
-                              aria-label={`Remove ${place.name} from saved`}
-                            >
-                              <Heart className="w-4 h-4 fill-current" />
-                            </button>
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {favorites.map((place) => (
+                    <PlaceRow
+                      key={place.id}
+                      place={place}
+                      href={`/places/${place.id}`}
+                      action={
+                        <button
+                          onClick={() => removeFavorite(place.id)}
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-accent hover:bg-accent-soft transition-colors"
+                          title="Remove from saved"
+                          aria-label={`Remove ${place.name} from saved`}
+                        >
+                          <Heart className="w-4 h-4 fill-current" />
+                        </button>
+                      }
+                    />
+                  ))}
                 </div>
               ))}
 
