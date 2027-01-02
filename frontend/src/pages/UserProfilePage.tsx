@@ -527,7 +527,10 @@ export const UserProfilePage = () => {
                             }
                           }}
                           placeholder="Search by name or category"
-                          className={cn('field !pl-11', savedQuery && '!pr-20')}
+                          className={cn(
+                            'field !pl-11 [&::-webkit-search-cancel-button]:hidden',
+                            savedQuery && '!pr-20'
+                          )}
                         />
                         {savedQuery && (
                           <button
@@ -550,9 +553,9 @@ export const UserProfilePage = () => {
 
                   {filteredFavorites.length === 0 ? (
                     <div className="card p-10 sm:p-14 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="font-display text-2xl text-ink mb-2">No matching places</h3>
-                        <p className="text-muted max-w-md">
+                        <p className="text-muted max-w-md [overflow-wrap:anywhere]">
                           No saved places match &ldquo;{trimmedSavedQuery}&rdquo;. Try another name or category, or clear your search.
                         </p>
                       </div>
