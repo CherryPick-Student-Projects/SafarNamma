@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from 'motion/react';
-import { Search, ArrowRight, MapPin, Users, Compass, ShieldCheck, Camera, Plus, Sparkles, ArrowUpRight } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Search, ArrowRight, MapPin, Users, Compass, ShieldCheck, Plus, Sparkles, ArrowUpRight } from 'lucide-react';
 import { placesApi, groupsApi } from '../api/client';
 import type { Place, Group } from '../types';
-import { PlaceCard, type PlaceCardData } from '../components/places/PlaceCard';
+import { type PlaceCardData } from '../components/places/PlaceCard';
+import { TopPlaces } from '../components/home/TopPlaces';
 import { useLiveCount } from '../context/PresenceContext';
-import { Reveal, RevealItem } from '../components/motion/Reveal';
+import { Reveal } from '../components/motion/Reveal';
 import { SplitHeading } from '../components/motion/SplitHeading';
 import { Counter } from '../components/motion/Counter';
 import { optimizeImageUrl, photoProps, photoSrc, type PhotoKey } from '../utils/images';
-import { findGroupPlace, firstName, groupDestination, groupsForPlace, isPastTrip, seatsLeft, timeToDeparture, travellerCount, withSamples } from '../utils/groups';
+import { findGroupPlace, firstName, groupDestination, isPastTrip, seatsLeft, timeToDeparture, travellerCount, withSamples } from '../utils/groups';
 import { DepartureBoard } from '../components/groups/DepartureBoard';
 import { TravellersProof } from '../components/home/TravellersProof';
 import { HeroIntro } from '../components/home/HeroIntro';
@@ -19,7 +20,6 @@ import { TripActivityToast } from '../components/home/TripActivityToast';
 import { TripNudgeBar } from '../components/home/TripNudgeBar';
 import { demoTrips } from '../mock/demoTrips';
 import { categoryIcon } from '../utils/categories';
-import { StoryPhoneMock } from '../components/groups/StoryPromo';
 import { LiquidMetalButton } from '../components/ui/liquid-metal-button';
 import { Toran } from '../components/festive/Toran';
 import { Embers } from '../components/festive/Embers';
@@ -73,6 +73,17 @@ const SEED_PLACES: PlaceCardData[] = [
     description: 'Carved stone mandapas and the famous stone chariot, best explored in the soft light of early morning.',
     best_season: 'Oct – Feb',
     budget_tier: '600',
+  },
+  {
+    id: 'mullayanagiri',
+    name: 'Mullayanagiri Peak',
+    category: 'Nature',
+    state: 'Chikkamagaluru',
+    image_url: photoSrc('mullayanagiri', 800),
+    is_hidden_gem: false,
+    description: "Karnataka's highest peak: a short, steep climb through shola grassland to views over the coffee hills.",
+    best_season: 'Sep – Mar',
+    budget_tier: '800',
   },
 ];
 
@@ -605,101 +616,13 @@ const ActiveGroups: React.FC<{ groups: Group[]; boardGroups: Group[]; places: Pl
 );
 
 /* ════════════════════════════════════════
-   GROUP FLOW — how a trip works, in four icons and no paragraphs
-   ════════════════════════════════════════ */
-const FLOW = [
-  { icon: Compass, label: 'Pick a trip' },
-  { icon: ShieldCheck, label: 'Get approved' },
-  { icon: Users, label: 'Go together' },
-  { icon: Camera, label: 'Story made for you' },
-];
-
-const GroupFlow: React.FC = () => {
-  const reduced = useReducedMotion();
-  const routeRef = useRef<HTMLDivElement>(null);
-  // The route draws itself as the band scrolls into view, lighting each step as the line reaches it
-  const { scrollYProgress } = useScroll({ target: routeRef, offset: ['start 0.9', 'start 0.35'] });
-  const [lit, setLit] = useState(reduced ? FLOW.length : 0);
-  useMotionValueEvent(scrollYProgress, 'change', (v) => {
-    if (reduced) return;
-    setLit(v <= 0 ? 0 : Math.min(FLOW.length, Math.floor(v * (FLOW.length - 1) + 0.001) + 1));
-  });
-
-  return (
-    <section className="px-3 sm:px-5 pb-20 lg:pb-24">
-      <div className="relative overflow-hidden rounded-[36px] bg-night grain">
-        <div className="absolute -top-32 -right-24 w-[420px] h-[420px] rounded-full bg-accent/25 blur-3xl pointer-events-none" aria-hidden />
-        <div className="on-photo relative max-w-7xl mx-auto px-page py-16 sm:py-20 grid lg:grid-cols-[minmax(0,1fr)_auto] gap-14 items-center">
-          <div>
-            <SplitHeading
-              className="text-display text-sand mb-12"
-              style={{ fontSize: 'clamp(2.5rem, 5.5vw, 4.75rem)' }}
-              accentClassName="italic font-medium text-on-night-accent"
-              parts={[{ text: "Don't go" }, { text: 'alone.', accent: true }]}
-            />
-
-            <div ref={routeRef} className="relative mb-12">
-              {/* Dashed route joining the steps (one row on wider screens), with a lit line drawn over it on scroll */}
-              <span aria-hidden className="hidden sm:block absolute top-8 left-[12.5%] right-[12.5%] border-t-2 border-dashed border-white/15" />
-              <motion.span
-                aria-hidden
-                className="hidden sm:block absolute top-8 -mt-px left-[12.5%] right-[12.5%] h-[3px] origin-left rounded-full bg-gradient-to-r from-accent to-marigold shadow-[0_0_12px_rgba(242,165,22,0.7)]"
-                style={{ scaleX: reduced ? 1 : scrollYProgress }}
-              />
-              <Reveal stagger={0.12} className="relative grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-10">
-                {FLOW.map(({ icon: Icon, label }, i) => {
-                  const on = i < lit;
-                  return (
-                    <RevealItem key={label} className="flex flex-col items-center text-center">
-                      <span
-                        className={`relative w-16 h-16 rounded-2xl border flex items-center justify-center transition-all duration-500 ${
-                          on ? 'bg-night-soft border-marigold/70 shadow-[0_0_28px_-4px_rgba(242,165,22,0.65)]' : 'bg-night-soft border-white/10'
-                        }`}
-                      >
-                        <Icon className={`w-7 h-7 transition-colors duration-500 ${on ? 'text-diya' : 'text-on-night-accent/45'}`} />
-                        <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-accent text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
-                      </span>
-                      <p className={`mt-4 font-semibold text-sm sm:text-base transition-colors duration-500 ${on ? 'text-sand' : 'text-sand/55'}`}>{label}</p>
-                    </RevealItem>
-                  );
-                })}
-              </Reveal>
-            </div>
-
-            <Reveal delay={0.2} className="flex flex-wrap gap-3">
-              <Link to="/groups" className="btn-primary">
-                <Users className="w-4 h-4" /> Find a trip
-              </Link>
-              <Link to="/groups?host=1" className="btn-ghost">
-                <Plus className="w-4 h-4" /> Host a trip
-              </Link>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.2} className="flex justify-center lg:justify-end pr-6 sm:pr-10">
-            <StoryPhoneMock />
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-/* ════════════════════════════════════════
    PLACES — the count, a search box and four picks
    ════════════════════════════════════════ */
 const TOP_CATEGORIES = 6;
 
-const FeaturedPlaces: React.FC<{ places: Place[]; allPlaces: Place[]; total: number; festive: boolean; trips: Group[] }> = ({
-  places,
-  allPlaces,
-  total,
-  festive,
-  trips,
-}) => {
+const FeaturedPlaces: React.FC<{ allPlaces: Place[]; total: number; festive: boolean }> = ({ allPlaces, total, festive }) => {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
-  const displayPlaces: PlaceCardData[] = places.length > 0 ? places.slice(0, 4) : SEED_PLACES;
   // The categories with the most real places, busiest first
   const topCategories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -718,7 +641,7 @@ const FeaturedPlaces: React.FC<{ places: Place[]; allPlaces: Place[]; total: num
 
   return (
     <section className="pb-24 px-page max-w-7xl mx-auto w-full">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10 lg:gap-16 mb-12">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10 lg:gap-16">
         {festive ? (
           // During Diwali the count sits inside a rangoli that draws itself around it
           <Reveal className="flex flex-col items-center w-fit">
@@ -784,19 +707,6 @@ const FeaturedPlaces: React.FC<{ places: Place[]; allPlaces: Place[]; total: num
         </Reveal>
       </div>
 
-      <Reveal stagger={0.1} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {displayPlaces.map((place) => (
-          <RevealItem key={place.id} className="h-full">
-            <PlaceCard place={place} groupCount={groupsForPlace(trips, place.id).length} />
-          </RevealItem>
-        ))}
-      </Reveal>
-
-      <Reveal delay={0.2} className="mt-12 flex justify-center">
-        <Link to="/explore" className="btn-ghost">
-          Explore all <ArrowRight className="w-4 h-4" />
-        </Link>
-      </Reveal>
     </section>
   );
 };
@@ -805,6 +715,7 @@ const FeaturedPlaces: React.FC<{ places: Place[]; allPlaces: Place[]; total: num
    HOME PAGE
    ════════════════════════════════════════ */
 const PLACE_COUNT_KEY = 'home:placeCount';
+const TOP_PLACES = 5;
 
 export const HomePage: React.FC = () => {
   const [featuredPlaces, setFeaturedPlaces] = useState<Place[]>([]);
@@ -878,6 +789,7 @@ export const HomePage: React.FC = () => {
     [boardGroups]
   );
 
+  const topPlaces: PlaceCardData[] = useMemo(() => (featuredPlaces.length > 0 ? featuredPlaces.slice(0, TOP_PLACES) : SEED_PLACES), [featuredPlaces]);
   const marqueeNames = useMemo(() => allPlaces.slice(0, 14).map((p) => p.name), [allPlaces]);
   // Decided once per visit, so the festive layer never flickers mid-page
   const [festive] = useState(() => isDiwaliSeason());
@@ -896,8 +808,9 @@ export const HomePage: React.FC = () => {
       />
       {/* Trips are the USP: the live board, then how a trip works */}
       <ActiveGroups groups={activeGroups} boardGroups={boardGroups} places={allPlaces} loaded={groupsLoaded} festive={festive} />
-      <GroupFlow />
-      <FeaturedPlaces places={featuredPlaces} allPlaces={allPlaces} total={allPlaces.length || cachedCount} festive={festive} trips={upcoming} />
+      {/* This week's five picks, then the full catalogue count and search */}
+      <TopPlaces places={topPlaces} trips={upcoming} />
+      <FeaturedPlaces allPlaces={allPlaces} total={allPlaces.length || cachedCount} festive={festive} />
       <NameMarquee names={marqueeNames} />
       {/* Nudges that keep a trip one tap away */}
       <TripActivityToast trips={boardUpcoming} places={allPlaces} />
